@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Control de Contenedores · Dima Express</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2B2B2B">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dima">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -149,7 +157,7 @@ nav{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}nav a{white-space:nowr
 .userbox button{background:transparent;color:var(--brand-fg);border-color:var(--brand-2)}
 @media (max-width:900px){nav{order:3;width:100%}}
 @media print{header,.noprint,.toast,#modal-root{display:none!important}body{background:#fff;color:#000}.panel{break-inside:avoid;border-color:#999}main{padding:0}a{color:#000;text-decoration:none}}
-body{margin:0}[hidden]{display:none!important}img{max-width:100%}#nav a[hidden]{display:none}.gtiles .tile .v{font-size:clamp(18px,1.8vw,27px)}.gcols{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:220px}.gcol{display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}.gstack{flex:1;width:100%;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--sunk);border-radius:4px 4px 0 0;overflow:hidden}.gstack i{display:block;width:100%}.gval{font-size:11px;color:var(--muted);white-space:nowrap;margin-bottom:4px;font-variant-numeric:tabular-nums}.glab{font-size:11px;color:var(--muted);margin-top:6px;white-space:nowrap}.gbar{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}.gbar i{display:block;height:100%}@media (max-width:640px){.gcols{gap:3px;height:180px}.gval{display:none}.glab{font-size:10px}.gy{display:none}}
+body{margin:0}[hidden]{display:none!important}img{max-width:100%}#nav a[hidden]{display:none}@media (max-width:640px){.userbox{flex-wrap:wrap;justify-content:flex-end;row-gap:6px;max-width:100%}}.gtiles .tile .v{font-size:clamp(18px,1.8vw,27px)}.gcols{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:220px}.gcol{display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}.gstack{flex:1;width:100%;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--sunk);border-radius:4px 4px 0 0;overflow:hidden}.gstack i{display:block;width:100%}.gval{font-size:11px;color:var(--muted);white-space:nowrap;margin-bottom:4px;font-variant-numeric:tabular-nums}.glab{font-size:11px;color:var(--muted);margin-top:6px;white-space:nowrap}.gbar{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}.gbar i{display:block;height:100%}@media (max-width:640px){.gcols{gap:3px;height:180px}.gval{display:none}.glab{font-size:10px}.gy{display:none}}
 </style>
 </head>
 <body>
@@ -158,10 +166,10 @@ body{margin:0}[hidden]{display:none!important}img{max-width:100%}#nav a[hidden]{
   <nav id="nav" hidden>
     <a href="#inicio">Inicio</a><a href="#contratos">Contratos</a><a href="#contenedores">Contenedores</a><a href="#clientes">Clientes</a><a href="#ventas">Ventas</a><a href="#pagos">Pagos</a><a href="#gerencia" id="nav-ger" hidden>Gerencia</a><a href="#mas">Configuración</a>
   </nav>
-  <div class="userbox" id="userbox" hidden><span id="useremail"></span><button class="sm" id="cambiar-clave">Cambiar contraseña</button><button class="sm" id="logout">Salir</button></div>
+  <div class="userbox" id="userbox" hidden><span id="useremail"></span><button class="sm" id="instalar-app" hidden>Instalar app</button><button class="sm" id="cambiar-clave">Cambiar contraseña</button><button class="sm" id="logout">Salir</button></div>
 </div></header>
 <main class="wrap" id="app"><div class="empty"><b>Cargando…</b></div></main>
 <div id="modal-root"></div>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>
