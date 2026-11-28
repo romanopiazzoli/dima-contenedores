@@ -966,7 +966,7 @@ async function entrar(u){
   $("#logout").onclick=async()=>{await sb.auth.signOut();location.reload()};
   $("#cambiar-clave").onclick=cambiarClave;
   escuchar();render();
-  if(esAdmin()&&respaldoPendiente())setTimeout(()=>respaldo(true),2000);
+  if(esAdmin()&&respaldoPendiente()&&!matchMedia("(pointer:coarse)").matches)setTimeout(()=>respaldo(true),2000);
 }
 sb.auth.onAuthStateChange((ev,ses)=>{
   if(ev==="PASSWORD_RECOVERY"){recuperando=true;pantallaNuevaClave();return}
@@ -974,3 +974,18 @@ sb.auth.onAuthStateChange((ev,ses)=>{
   if(ses&&ses.user){setTimeout(()=>entrar(ses.user),0)}
   else if(ev==="SIGNED_OUT"||ev==="INITIAL_SESSION"){if(!iniciado&&!recuperando)pantallaLogin(ERR_LINK?"Ese enlace ya se usó o venció. Escribe tu correo y presiona «Olvidé mi contraseña».":"")}
 });
+
+// ---------- app instalable (celular y computador) ----------
+if("serviceWorker" in navigator&&location.protocol==="https:")window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+let instalarEv=null;
+const enApp=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const esIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function botonInstalar(){const b=$("#instalar-app");if(!b)return;b.hidden=enApp()||!(instalarEv||esIOS());}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instalarEv=e;botonInstalar()});
+window.addEventListener("appinstalled",()=>{instalarEv=null;botonInstalar();toast("App instalada. Ya puedes abrirla desde el ícono de Dima.")});
+document.addEventListener("click",async e=>{
+  if(!e.target.closest("#instalar-app"))return;
+  if(instalarEv){instalarEv.prompt();await instalarEv.userChoice.catch(()=>{});instalarEv=null;botonInstalar();return}
+  modal("Instalar la app en tu iPhone",`<ol style="margin:0;padding-left:20px;line-height:1.7"><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>“Agregar a pantalla de inicio”</b> y luego <b>Agregar</b>.</li></ol><p class="muted small" style="margin:12px 0 0">Aparecerá el ícono de Dima en tu pantalla y se abrirá como una app, sin la barra del navegador.</p>`);
+});
+botonInstalar();
