@@ -16,7 +16,7 @@ const ROLES={admin:"Administrador",editor:"Editor",lectura:"Solo lectura"};
 const S={
   d:Object.fromEntries(TABLAS.map(t=>[t,new Map()])),
   cargadas:new Set(), ver:0, user:null, rol:null,
-  f:{cont:{estado:"activos",tipo:"",q:""},ctr:{estado:"vigente",q:""},cli:{q:""},ven:{q:""},pag:{mes:"",q:""},mas:"tipos"},
+  f:{cont:{estado:"activos",tipo:"",q:""},ctr:{estado:"vigente",q:""},cli:{q:"",orden:(()=>{try{return localStorage.getItem("dima-orden-cli")||"mensual"}catch(e){return"mensual"}})()},ven:{q:""},pag:{mes:"",q:""},mas:"tipos"},
   lim:{}, importando:null, stale:false
 };
 
@@ -87,8 +87,7 @@ function modal(title,bodyHTML,footHTML,onMount,ancho){
   const root=$("#modal-root");
   root.innerHTML=`<div class="scrim" id="scrim"><div class="modal${ancho?" ancho":""}" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h2 id="mt">${esc(title)}</h2><button class="sm" data-close>Cerrar</button></div><div class="mb">${bodyHTML}</div>${footHTML?`<div class="mf">${footHTML}</div>`:""}</div></div>`;
   const sc=$("#scrim");
-  sc.addEventListener("click",e=>{if(e.target===sc||e.target.closest("[data-close]"))cerrarModal()});
-  document.addEventListener("keydown",escKey);
+  sc.addEventListener("click",e=>{if(e.target.closest("[data-close]"))cerrarModal()});
   const first=sc.querySelector("input:not([type=hidden]),select,textarea");if(first)first.focus();
   if(onMount)onMount(sc);
   return sc;
@@ -306,12 +305,19 @@ function vClientes(){
   const f=S.f.cli;const I=ix();let rows=all("clientes");
   if(f.q){const q=norm(f.q);rows=rows.filter(c=>norm([c.nombre,c.rut,c.contacto,c.email].join(" ")).includes(q))}
   const info=c=>{const cs=I.cliCtr.get(c.id)||[];const vig=cs.filter(x=>x.estado==="vigente");return{vig,fuera:vig.reduce((s,x)=>s+(x.items||[]).filter(i=>!i.devolucion).length,0),mensual:vig.reduce((s,x)=>s+mensualCtr(x),0),deuda:vig.reduce((s,x)=>s+(I.deuda.get(x.id)?.length||0)*conIVA(mensualCtr(x)),0),total:cs.length}};
-  rows=rows.map(c=>({c,i:info(c)})).sort((a,b)=>b.i.mensual-a.i.mensual||a.c.nombre.localeCompare(b.c.nombre));
+  const fechas=c=>{const cs=I.cliCtr.get(c.id)||[],vs=I.cliVen.get(c.id)||[];return[...cs.map(x=>x.inicio||x.fecha),...vs.map(x=>x.fecha)].filter(Boolean).sort()};
+  const ult=c=>{const cs=(I.cliCtr.get(c.id)||[]).slice().sort((a,b)=>num(b.numero)-num(a.numero));return cs[0]||null};
+  const az=(a,b)=>a.c.nombre.localeCompare(b.c.nombre,"es");
+  const ORD={mensual:(a,b)=>b.i.mensual-a.i.mensual||az(a,b),az,za:(a,b)=>az(b,a),
+    reciente:(a,b)=>(b.ultMov||"").localeCompare(a.ultMov||"")||az(a,b),
+    nuevo:(a,b)=>(b.alta||"").localeCompare(a.alta||"")||az(a,b),
+    contrato:(a,b)=>num(b.uc?.numero)-num(a.uc?.numero)||az(a,b)};
+  rows=rows.map(c=>{const fs=fechas(c);return{c,i:info(c),ultMov:fs[fs.length-1]||"",alta:(c.creado||fs[0]||c.actualizado||"").slice(0,10),uc:ult(c)}}).sort(ORD[f.orden]||ORD.mensual);
   const {vis,mas}=paginar("cli",rows);
   return`<div class="row between"><h1>Clientes</h1><div class="row"><button data-accion="csv-cli">Exportar CSV</button>${btnE(`<button class="primary" data-accion="nuevo-cli">+ Nuevo cliente</button>`)}</div></div>
-  <div class="row">${buscador("q-cli",f.q,"Buscar nombre, RUT o contacto")}</div>
-  <div class="panel">${rows.length?`<div class="scroll"><table><thead><tr><th>Cliente</th><th>RUT</th><th>Contacto</th><th class="num">Contratos vig.</th><th class="num">En terreno</th><th class="num">Mensual neto</th><th class="num">Por cobrar</th></tr></thead><tbody>
-  ${vis.map(({c,i})=>`<tr class="clic" data-href="#cliente/${esc(c.id)}"><td><b>${esc(c.nombre)}</b></td><td class="mono">${esc(c.rut||"—")}</td><td class="trunc">${esc([c.contacto,c.telefono].filter(Boolean).join(" · ")||"—")}</td><td class="num">${i.vig.length||'<span class="muted">0</span>'}</td><td class="num">${i.fuera||'<span class="muted">0</span>'}</td><td class="num">${i.mensual?clp(i.mensual):"—"}</td><td class="num">${i.deuda?`<span style="color:var(--bad)">${clp(i.deuda)}</span>`:"—"}</td></tr>`).join("")}
+  <div class="row"><div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><span class="small muted" style="white-space:nowrap">Ordenar por</span><select id="o-cli" class="sel" style="width:auto;min-width:275px" aria-label="Ordenar clientes por">${[["mensual","Mayor arriendo mensual"],["az","Nombre (A → Z)"],["za","Nombre (Z → A)"],["reciente","Movimiento más reciente"],["nuevo","Clientes más nuevos"],["contrato","N° de contrato (último primero)"]].map(([k,l])=>`<option value="${k}" ${f.orden===k?"selected":""}>${l}</option>`).join("")}</select></div>${buscador("q-cli",f.q,"Buscar nombre, RUT o contacto")}</div>
+  <div class="panel">${rows.length?`<div class="scroll"><table><thead><tr><th>Cliente</th><th>RUT</th><th>Contacto</th><th>Último contrato</th><th class="num">Contratos vig.</th><th class="num">En terreno</th><th class="num">Mensual neto</th><th class="num">Por cobrar</th></tr></thead><tbody>
+  ${vis.map(x=>{const {c,i}=x;return`<tr class="clic" data-href="#cliente/${esc(c.id)}"><td><b>${esc(c.nombre)}</b></td><td class="mono">${esc(c.rut||"—")}</td><td class="trunc">${esc([c.contacto,c.telefono].filter(Boolean).join(" · ")||"—")}</td><td class="small">${x.uc?`N° ${esc(x.uc.numero)} <span class="muted">· ${fdate(x.uc.inicio||x.uc.fecha)}</span>`:'<span class="muted">—</span>'}</td><td class="num">${i.vig.length||'<span class="muted">0</span>'}</td><td class="num">${i.fuera||'<span class="muted">0</span>'}</td><td class="num">${i.mensual?clp(i.mensual):"—"}</td><td class="num">${i.deuda?`<span style="color:var(--bad)">${clp(i.deuda)}</span>`:"—"}</td></tr>`}).join("")}
   </tbody></table></div>${mas}`:vacio("No hay clientes","Agrega uno con “Nuevo cliente”.")}</div>`;
 }
 function vCliente(id){
@@ -849,6 +855,7 @@ const buscar=debounce((id,val)=>{const m={"q-ctr":["ctr","q"],"q-cont":["cont","
 document.addEventListener("input",e=>{if(e.target.classList.contains("buscar"))buscar(e.target.id,e.target.value)});
 document.addEventListener("change",e=>{
   if(e.target.id==="f-tipo-cont"){S.f.cont.tipo=e.target.value;S.lim={};render()}
+  if(e.target.id==="o-cli"){S.f.cli.orden=e.target.value;try{localStorage.setItem("dima-orden-cli",e.target.value)}catch(x){}S.lim={};render()}
   if(e.target.id==="f-mes"){S.f.pag.mes=e.target.value;render()}
   if(e.target.id==="rest-file")leerArchivo(e.target);
 });
