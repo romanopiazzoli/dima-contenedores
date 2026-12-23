@@ -250,7 +250,7 @@ function vContrato(id){
   const vig=c.estado==="vigente";
   return`<p class="small"><a href="#contratos">← Contratos</a></p>
   <div class="row between"><h1>Contrato N° ${esc(c.numero??"")} ${pill(c.estado)}</h1>
-   <div class="row noprint">${btnE(`<button data-editar-ctr="${c.id}">Editar datos</button>`)}${btnE(vig?`<button data-agregar-item="${c.id}">+ Agregar contenedor</button><button class="primary" data-pagar="${c.id}">Registrar pago</button>`:"")}<button data-imprimir>Imprimir</button></div></div>
+   <div class="row noprint">${btnE(`<button data-editar-ctr="${c.id}">Editar datos</button>`)}${btnE(vig?`<button data-agregar-item="${c.id}">+ Agregar contenedor</button><button class="primary" data-pagar="${c.id}">Registrar pago</button>`:"")}${esClienteNuevo(c.clienteId)?`<button data-contrato-word="${c.id}">Contrato de arriendo (Word)</button>`:""}<button data-imprimir>Imprimir</button></div></div>
   <div class="grid2">
    <div class="panel"><div class="ph"><h2>Datos</h2></div><div class="pb"><dl class="kv">
     <dt>Cliente</dt><dd>${cliLink(c.clienteId)}${cl.rut?` · <span class="mono">${esc(cl.rut)}</span>`:""}</dd>
@@ -378,7 +378,7 @@ function vPagos(){
 // ---------- MÁS: tipos, proveedores, usuarios, respaldo ----------
 function vMas(){
   const tab=S.f.mas;
-  const tabs=[["tipos","Tipos de contenedor"],["proveedores","Proveedores"],["usuarios","Usuarios"],["respaldo","Respaldo"]];
+  const tabs=[["tipos","Tipos de contenedor"],["proveedores","Proveedores"],["usuarios","Usuarios"],...(esAdmin()?[["empresa","Empresa"]]:[]),["respaldo","Respaldo"]];
   let cuerpo="";
   if(tab==="tipos"){const ts=tipos();const cuenta=t=>all("contenedores").filter(c=>c.tipo===t&&estadoCont(c)!=="vendido").length;
     cuerpo=`<div class="row between"><p class="muted small" style="margin:0">El prefijo arma el código de cada contenedor nuevo (ej. OFI-000286). Los precios se proponen al arrendar o vender.</p>${btnE(`<button class="primary" data-accion="nuevo-tipo">+ Nuevo tipo</button>`)}</div>
@@ -389,6 +389,11 @@ function vMas(){
   if(tab==="usuarios"){const us=all("perfiles").sort((a,b)=>a.id.localeCompare(b.id));
     cuerpo=`<div class="row between"><p class="muted small" style="margin:0;max-width:70ch">Agrega aquí el correo de cada persona. Luego esa persona entra al link de la plataforma, presiona <b>“Crear mi cuenta”</b> y elige su contraseña. Solo pueden crear cuenta los correos de esta lista.</p>${esAdmin()?`<button class="primary" data-accion="nuevo-usuario">+ Agregar usuario</button>`:""}</div>
     <div class="panel"><div class="scroll"><table><thead><tr><th>Correo</th><th>Nombre</th><th>Perfil</th><th>Estado</th><th></th></tr></thead><tbody>${us.map(u=>`<tr><td>${esc(u.id)}</td><td>${esc(u.nombre||"—")}</td><td>${esc(ROLES[u.rol]||u.rol)}</td><td>${u.activo===false?'<span class="pill p-venc">Bloqueado</span>':'<span class="pill p-disp">Activo</span>'}</td><td class="num">${esAdmin()&&u.id!==S.user.email?`<button class="sm" data-user-edit="${esc(u.id)}">Editar</button>`:""}</td></tr>`).join("")}</tbody></table></div></div>`}
+  if(tab==="empresa"&&esAdmin()){const E=empresa();
+    cuerpo=`<div class="panel"><div class="pb" style="display:flex;flex-direction:column;gap:14px"><p class="small muted" style="margin:0;max-width:75ch">Estos datos se usan en el <b>contrato de arriendo</b> que se genera para clientes nuevos. Quedan guardados solo en tu base de datos (no en el código de la página).</p>
+     <div class="fg">${EMP_CAMPOS.map(([k,l])=>`<label>${esc(l)}<input id="emp-${k}" value="${esc(E[k])}"></label>`).join("")}</div>
+     <div class="row"><button class="primary" id="emp-ok">Guardar datos de la empresa</button></div></div></div>`;
+    setTimeout(()=>{const b=document.getElementById("emp-ok");if(b)b.onclick=async()=>{const o={id:"empresa"};EMP_CAMPOS.forEach(([k])=>o[k]=document.getElementById("emp-"+k).value.trim());await guardar("config",o,"Datos de la empresa guardados")}},0)}
   if(tab==="respaldo"){
     cuerpo=`<div class="panel"><div class="pb" style="display:flex;flex-direction:column;gap:14px">
      <p style="margin:0">Descarga una copia completa de la plataforma (contenedores, clientes, contratos, pagos, ventas, proveedores y tipos).</p>
@@ -542,7 +547,7 @@ function formCliente(c,despues){
     <label>Persona de contacto<input id="c-contacto" value="${esc(c.contacto)}"></label>
     <label>Teléfono<input id="c-tel" value="${esc(c.telefono)}"></label>
     <label>Email<input id="c-email" type="email" value="${esc(c.email)}"></label>
-    <label class="full">Dirección<input id="c-dir" value="${esc(c.direccion)}"></label>
+    <label class="full">Dirección (calle, número, comuna y ciudad)<input id="c-dir" value="${esc(c.direccion)}"></label>
     <label class="full">Notas<textarea id="c-notas">${esc(c.notas)}</textarea></label></div>`,
   `<button data-close>Cancelar</button><button class="primary" id="ok">${nuevo?"Agregar cliente":"Guardar"}</button>`,sc=>{
     sc.querySelector("#ok").onclick=async()=>{
@@ -651,7 +656,7 @@ function formContrato(c,pre={}){
     const o={...c,numero:n,clienteId,inicio,fecha:c.fecha||hoy(),oc:v(sc,"t-oc"),ocFecha:v(sc,"t-ocf"),contacto:v(sc,"t-con"),telefono:v(sc,"t-tel"),email:v(sc,"t-mail"),traslado:v(sc,"t-tras"),obra:v(sc,"t-obra"),vence,cobrarDesde:v(sc,"t-cob"),notas:v(sc,"t-notas"),
       garantia:{documento:v(sc,"g-doc"),banco:v(sc,"g-ban"),cuenta:v(sc,"g-cta"),cheque:v(sc,"g-che"),monto:num(v(sc,"g-mon"))},items,estado:c.estado||"vigente"};
     const id=await guardar("contratos",o,nuevo?"Contrato creado":"Contrato actualizado");
-    if(id){cerrarModal();if(nuevo)location.hash="#contrato/"+id}
+    if(id){cerrarModal();if(nuevo){location.hash="#contrato/"+id;if(esClienteNuevo(o.clienteId))setTimeout(()=>ofrecerContrato(id),450)}}
   };
   if(pre._b){const b=pre._b;["t-oc","t-con","t-tel","t-mail","t-obra"].forEach(k=>{const map={"t-oc":"oc","t-con":"contacto","t-tel":"telefono","t-mail":"email","t-obra":"obra"};if(b[map[k]])sc.querySelector("#"+k).value=b[map[k]]});
     if(b.items?.length){c.items=b.items;body.innerHTML=c.items.map((it,i)=>filaItem(it,i)).join("");calc()}}
@@ -817,6 +822,89 @@ document.addEventListener("click",e=>{
   if(b.dataset.actaEntrega){const [cid,i]=b.dataset.actaEntrega.split("|");generarActaEntrega(get("contratos",cid),+i)}
   else{const [cid,n]=b.dataset.verActa.split("|");const c=get("contratos",cid);const a=actasDe(c).find(x=>x.numero===n);if(a)verActa(c,a)}
 });
+
+// ---------- CONTRATO DE ARRIENDO EN WORD (solo clientes nuevos) ----------
+const esClienteNuevo=id=>{const cl=get("clientes",id);if(!cl)return false;if(/Importado del Sistema de Gesti/i.test(cl.notas||""))return false;const I=ix();return!(I.cliCtr.get(id)||[]).some(x=>x.importado)&&!(I.cliVen.get(id)||[]).some(x=>x.importado)};
+const EMP_CAMPOS=[["razon","Razón social","SPAZIO DIMA LTDA."],["rut","RUT de la empresa",""],["rep","Representante legal",""],["rutRep","RUT del representante",""],["domicilio","Domicilio (para el contrato)","Copayapu N° 5498 en la comuna de Copiapó"],["cuenta","N° cuenta corriente para pagos",""],["banco","Banco",""],["sucursal","Sucursal",""],["email","Email para comprobantes","contacto@dimaexpress.cl"],["fono","Teléfono","(52)2 227128"],["oficina","Oficina para pagos","Copayapu 5498 Copiapó"],["ciudad","Ciudad del contrato y tribunales","Copiapó"]];
+const empresa=()=>{const e=get("config","empresa")||{};const o={};EMP_CAMPOS.forEach(([k,,d])=>o[k]=(e[k]||d||"").trim());return o};
+const MESES_TXT=["","un","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce"];
+async function cuboPng(){try{const img=document.querySelector(".brand img");if(!img)return null;if(img.decode)await img.decode();const W=img.naturalWidth,H=img.naturalHeight;if(!W)return null;const sx=Math.round(W*0.605),sw=W-sx;const cv=document.createElement("canvas");cv.width=sw;cv.height=H;const x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,sw,H);x.drawImage(img,sx,0,sw,H,0,0,sw,H);return cv.toDataURL("image/png").split(",")[1]}catch(e){return null}}
+function faltaContrato(c){const cl=get("clientes",c.clienteId)||{};const g=c.garantia||{};const f=[];if(!cl.rut)f.push("RUT del cliente");if(!cl.direccion)f.push("dirección del cliente");if(!c.oc)f.push("N° de orden de compra");if(!g.cheque&&!num(g.monto))f.push("datos de la garantía (cheque, cuenta, banco y monto)");const E=empresa();if(!E.rut||!E.rep||!E.rutRep||!E.cuenta||!E.banco)f.push("datos de la empresa (Configuración › Empresa)");return f}
+function docxContrato(c,logo){
+  const cl=get("clientes",c.clienteId)||{};const g=c.garantia||{};const E=empresa();const L=v=>v||"______";
+  const X=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const fd=s=>s?fdate(s).replace(/-/g,"/"):"____";const sin$=n=>clp(n).replace("$","");
+  let its=(c.items||[]).filter(i=>!i.devolucion);if(!its.length)its=c.items||[];
+  const desc=it=>{const k=get("contenedores",it.contenedorId)||{};return[(k.tipo||"Contenedor").toUpperCase(),k.dimension,k.caracteristica].filter(Boolean).join(" ")+" Patente: "+(it.codigo||contCod(it.contenedorId))};
+  const ini=c.inicio||hoy();const vence=c.vence||addMonths(ini,MIN_MESES);const m=Math.max(1,Math.round(dias(ini,vence)/30.44));
+  const nom=cl.nombre||cliNom(c.clienteId),rut=cl.rut||"__________",dom=cl.direccion||"______________________";
+  const banco=g.banco?"BANCO "+g.banco.replace(/^banco\s*/i,"").toUpperCase():"BANCO ______";
+  const r=(t,o={})=>`<w:r><w:rPr>${o.b?"<w:b/>":""}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:""}</w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+  const p=(runs,o={})=>`<w:p><w:pPr><w:spacing w:after="${o.after??160}"/>${o.ind?`<w:ind w:left="${o.ind}"/>`:""}<w:jc w:val="${o.jc||"both"}"/></w:pPr>${Array.isArray(runs)?runs.join(""):r(runs)}</w:p>`;
+  const B=t=>r(t,{b:1});
+  const body=[
+   p([B(`CONTRATO DE ARRIENDO DE CONTENEDOR ENTRE ${nom} Y ${E.razon}`)],{jc:"center",after:360}),
+   p(`En ${E.ciudad} a ${fd(c.fecha||hoy())} entre ${nom}, RUT: ${rut}, con domicilio en ${dom}, en calidad de arrendatario y ${E.razon} Rut. ${L(E.rut)}, representada por don ${L(E.rep)} Rut. ${L(E.rutRep)}, con domicilio en ${L(E.domicilio)}, en calidad de arrendador, se ha convenido el siguiente contrato de arrendamiento:`),
+   p("1.- El arrendador proveerá al arrendatario, quien aceptará para sí, en calidad de arrendamiento, él o los contenedores, cuya identificación y tipo se detallan a continuación:"),
+   ...its.map((it,k)=>p(`${k+1}.- Un Contenedor ${desc(it)}`,{ind:720,after:0})),
+   p(`Detallado(s) en Orden de compra N° ${c.oc||"S/N"} que se Anexa al presente contrato de arriendo`,{ind:720}),
+   p([B("2.- PLAZOS:")],{after:0}),
+   p(`El arrendamiento comenzará a regir a partir del día ${fd(ini)}, y su duración será por un período de ${MESES_TXT[m]||m} meses, debiendo ser devueltas las unidades el ${fd(vence)}. No se devengarán créditos por devoluciones anticipadas. Se renovará automáticamente el arriendo por un plazo de un mes, si las partes no dan aviso escrito de término de arriendo, con 10 días corridos antes del vencimiento.`),
+   p([B("EXTENSIÓN PLAZO:")],{after:0}),
+   p("Se podrá solicitar extender el plazo del Contrato a un plazo inferior de un mes, con un aviso por escrito del arrendatario, con un mínimo de 10 días corridos de anticipación al vencimiento mensual. Toda extensión de plazo será por un periodo mínimo de 15 días, reservándose el arrendador la aceptación o el rechazo de la extensión de plazo, así como las condiciones y valores, sin perjuicio de los derechos del arrendador que se estipulan más adelante."),
+   p([B("3.- RENTA:"),r(" La renta mensual neta de arrendamiento de los contenedores será:")]),
+   ...its.map((it,k)=>p(`${k+1}.- ${desc(it)} $ ${sin$(it.tarifa)}`,{ind:720,after:0})),
+   p("netos más IVA. Cada uno",{ind:720}),
+   p("El primer pago o renta mensual se realiza a la firma del presente contrato, o bien antes de la entrega física del contenedor/es individualizado/s en la Orden de Compra en que se acepta el arrendamiento. Las siguientes rentas se cancelarán con una periodicidad mensual."),
+   p("Las tarifas de arriendo son mensuales, no se consideran días fraccionados."),
+   p([B("4.- FORMA DE PAGO:"),r(` La renta mensual deberá ser cancelada directamente en Cuenta Corriente de ${E.razon} N°${L(E.cuenta)}, Banco ${L(E.banco.replace(/^banco\s*/i,""))}${E.sucursal?", Sucursal "+E.sucursal:""}. Una vez realizado el depósito, el cliente deberá enviar el comprobante vía correo electrónico (${E.email}) o informar al fono: ${E.fono} o en su defecto, acreditar pago en nuestras oficinas en ${E.oficina}.`)]),
+   p([B("5.- TRANSPORTE:"),r(" El transporte del (los) conteiner (s) será de cargo del arrendatario.")]),
+   p([B("6.- PROHIBICIONES AL ARRENDATARIO:"),r(" Queda prohibido al arrendatario subarrendar, ceder, transferir, pintar o transformar la unidad materia de este contrato.")]),
+   p([B("7.- DEPOSITO:"),r(` El arrendatario deja para eventual pago documento/s que se detalla: ${(g.documento||"CHEQUE").toUpperCase()} N° ${g.cheque||"______"} de la Cuenta Corriente N° ${g.cuenta||"______"} del ${banco} por el monto de $ ${num(g.monto)?sin$(g.monto):"______"} totales, por los contenedores marítimo citados anteriormente.`)]),
+   p("Dicho documento será presentado a cobro en caso de pérdida o destrucción total de la especie principal, la no devolución de ésta, o para responder ante cualquier incumplimiento de las obligaciones del arrendatario."),
+   p("En caso de reparaciones menores durante el período de arriendo, tales como ventanas, chapas, conexiones, cierre de puertas, pisos, entre otras cosas accesorias, la parte ARRENDADORA emitirá un informe de reparación con presupuesto al arrendatario. El arrendatario, en un plazo máximo de 5 días, deberá pronunciarse sobre el particular. Se procederá a facturar el valor de los arreglos contenidos en el informe. El pago de dicha factura se realizará según lo señalado en el punto 4."),
+   p("Para efecto de lo anterior, la parte Arrendadora, realizará un inventario completo del estado del Contenedor al momento de su entrega, el cual será firmado por ambas partes y se comparará con el estado del Contenedor al momento de su devolución."),
+   p([B("8.- MOROSIDAD:"),r(" El no pago íntegro y oportuno establecido en el punto cuarto del presente contrato, por cualquier causa, de la renta del arrendamiento por parte del arrendatario, en el plazo indicado, lo hará incurrir en una multa mensual del 5.0 % del canon mensual hasta el pago efectivo del mismo, sin perjuicios del derecho del arrendador a cobrar el total de las rentas adeudadas, de las indemnizaciones de perjuicios a que tenga derecho y de pedir la terminación inmediata del contrato.")]),
+   p("Todos los gastos de cobranza judicial o extrajudicial que se originen por este atraso serán de cargo exclusivo del ARRENDATARIO. Además, la morosidad superior a 60 días será informada al Registro Nacional de Deudas Impagas, aceptando el arrendatario con su firma en el presente contrato."),
+   p([B("9.- DEVOLUCIÓN:"),r(` El arrendatario, se compromete a devolver el o (los) contenedor (es) amparado(s) por éste contrato, a más tardar el último día de arriendo, en el domicilio del arrendador, o en alguna otra dirección que el arrendador le indique dentro del radio urbano de la ciudad de ${E.ciudad}, aceptando como de su cargo todo gasto necesario para restituir en su condición inicial (de la entrega), en caso de que presente daños o deterioros.`)]),
+   p("La condición inicial quedará definida en la guía de despacho, emitida por el arrendador al momento de despachar la (s) unidad (es), previa inspección de ambas partes del contenedor."),
+   p("Al momento de la devolución de la (s) unidad(es), será inspeccionado(s) y se procederá a emitir un informe que consigna su estado de devolución. Los daños serán informados al arrendatario por escrito y facturada su reparación. El pago de esta factura será al contado."),
+   p([B("10.-"),r(` Las partes se someterán a los Tribunales Civil de Justicia de la ciudad de ${E.ciudad}, a objeto de dirimir cualquier interpretación o incumplimiento del presente contrato.`)],{after:1200})];
+  const celda=ls=>`<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>${ls.map((t,i)=>p(i===1?[B(t)]:t,{jc:"center",after:0})).join("")}</w:tc>`;
+  const firma=`<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr>${celda(["_______________________________","ARRENDADOR",E.razon,"Rut. "+L(E.rut)])}${celda(["_______________________________","ARRENDATARIO",nom,"Rut. "+rut])}</w:tr></w:tbl>`;
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body.join("")}${firma}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="12240" w:h="15840" w:code="1"/><w:pgMar w:top="1700" w:right="1134" w:bottom="1300" w:left="1134" w:header="510" w:footer="345" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const img=`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:align>right</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>-100000</wp:posOffset></wp:positionV><wp:extent cx="760000" cy="644000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="Logo"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="cubo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="760000" cy="644000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
+  const hp=(t,i)=>`<w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${i===0&&logo?img:""}${r(t,{sz:i===0?18:14})}</w:p>`;
+  const header=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${["SPAZIO DIMA LTDA.","COPAYAPU N 5498 - FONOS: (52) 2227128 - 2227423","E-MAIL: contacto@dimaexpress.cl","COPIAPO - CHILE"].map(hp).join("")}</w:hdr>`;
+  const fp=t=>`<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="center"/></w:pPr>${r(t,{sz:13})}</w:p>`;
+  const footer=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}>${["ARRIENDO CAMIONES PLUMA – ARRIENDO CONTENEDORES - ARRIENDO GRÚAS HORQUILLA – MADERAS ELABORADAS","SPAZIO DIMA LTDA – AVDA COPAYAPU Nro. 5498, COPIAPO","CHILE FONO: (52)2227128 – (52)2227423"].map(fp).join("")}</w:ftr>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial"/><w:sz w:val="19"/><w:szCs w:val="19"/><w:lang w:val="es-CL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const rel=(id,type,t)=>`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${t}"/>`;
+  const RS=x=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${x}</Relationships>`;
+  const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`;
+  return{"[Content_Types].xml":ct,"_rels/.rels":RS(rel("rId1","officeDocument","word/document.xml")),"word/document.xml":doc,"word/styles.xml":styles,"word/header1.xml":header,"word/footer1.xml":footer,
+   "word/_rels/document.xml.rels":RS(rel("rIdS","styles","styles.xml")+rel("rIdH","header","header1.xml")+rel("rIdF","footer","footer1.xml")),"word/_rels/header1.xml.rels":RS(logo?rel("rIdImg","image","media/cubo.png"):"")};
+}
+async function contratoWord(c){
+  const cl=get("clientes",c.clienteId)||{};
+  try{
+    const JSZip=(await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm")).default;
+    const logo=await cuboPng();const z=new JSZip();const parts=docxContrato(c,!!logo);for(const k in parts)z.file(k,parts[k]);
+    if(logo)z.file("word/media/cubo.png",logo,{base64:true});
+    const blob=await z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`Contrato arriendo ${c.numero} - ${(cl.nombre||"cliente").replace(/[\\/:*?"<>|°]/g,"")}.docx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+    toast("Contrato descargado. Ábrelo con Word para revisarlo e imprimirlo.",4500);
+  }catch(e){toast("No se pudo generar el contrato. Revisa tu conexión e inténtalo de nuevo.",5000)}
+}
+function ofrecerContrato(id){
+  const c=get("contratos",id);if(!c)return;const f=faltaContrato(c);
+  modal("Contrato de arriendo listo",`<p style="margin:0">Como <b>${esc(cliNom(c.clienteId))}</b> es un cliente nuevo, se preparó el <b>contrato de arriendo de Spazio Dima</b> con los datos del cliente y de este contrato (N° ${esc(c.numero)}).</p>
+   ${f.length?`<div class="note" style="margin:12px 0 0"><span><b>Faltan datos:</b> ${esc(f.join(", "))}. Esos campos saldrán en blanco para llenarlos a mano, o puedes completarlos antes en el cliente o en el contrato.</span></div>`:""}
+   <p class="small muted" style="margin:12px 0 0">También puedes descargarlo después desde la ficha del contrato, con el botón “Contrato de arriendo”.</p>`,
+   `<button data-close>Ahora no</button><button class="primary" id="dl-ctr">Descargar contrato (Word)</button>`,sc=>{sc.querySelector("#dl-ctr").onclick=()=>{contratoWord(c);cerrarModal()}});
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-contrato-word]");if(!b)return;const c=get("contratos",b.dataset.contratoWord);if(!c)return;const f=faltaContrato(c);if(f.length)toast("Ojo, faltan: "+f.join(", ")+". Saldrán en blanco.",5000);contratoWord(c)});
 
 // ---------- PAGO ----------
 function formPago(p,pre={}){
