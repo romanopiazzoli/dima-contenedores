@@ -269,9 +269,10 @@ function vContrato(id){
    </div></div>
   </div>
   <div class="panel"><div class="ph"><h2>Contenedores</h2><span class="status">Plazo mínimo ${MIN_MESES} meses</span></div><div class="scroll"><table><thead><tr><th>Contenedor</th><th>Tipo</th><th>Salida</th><th>Guía</th><th>Devolución</th><th class="num">Tarifa neta</th><th class="noprint"></th></tr></thead><tbody>
-   ${its.map((it,i)=>{const ct=get("contenedores",it.contenedorId)||{};return`<tr><td>${contLink(it.contenedorId)}</td><td>${esc(ct.tipo||"")} <span class="muted small">${esc(ct.dimension||"")}</span></td><td>${fdate(it.salida||c.inicio)}</td><td>${esc(it.guia||"—")}</td><td>${it.devolucion?fdate(it.devolucion)+(it.obsDev?` <span class="muted small">· ${esc(it.obsDev)}</span>`:""):'<span class="pill p-arr">En terreno</span>'}</td><td class="num">${clp(it.tarifa)}</td>
-    <td class="num noprint">${btnE(`<button class="sm" data-item-edit="${c.id}|${i}">Editar</button>${vig&&!it.devolucion?` <button class="sm" data-devolver="${c.id}|${i}">Registrar devolución</button>`:""}`)}</td></tr>`}).join("")||`<tr><td colspan="7" class="muted">Sin contenedores.</td></tr>`}
+   ${its.map((it,i)=>{const ct=get("contenedores",it.contenedorId)||{};return`<tr><td>${contLink(it.contenedorId)}</td><td>${esc(ct.tipo||"")} <span class="muted small">${esc(ct.dimension||"")}</span></td><td>${fdate(it.salida||c.inicio)}</td><td>${esc(it.guia||"—")}</td><td>${it.devolucion?fdate(it.devolucion)+(it.estadoDev&&it.estadoDev!=="bueno"?` <span class="pill ${(EST_REC[it.estadoDev]||EST_REC.danos)[0]}">${(EST_REC[it.estadoDev]||EST_REC.danos)[1]}</span>`:"")+(it.obsDev?` <span class="muted small">· ${esc(it.obsDev)}</span>`:""):'<span class="pill p-arr">En terreno</span>'}</td><td class="num">${clp(it.tarifa)}</td>
+    <td class="num noprint" style="white-space:nowrap">${(()=>{const ae=actaItem(c,i,"entrega"),ar=actaItem(c,i,"recepcion");return(ae?`<button class="sm" data-ver-acta="${c.id}|${esc(ae.numero)}">Acta entrega</button> `:btnE(`<button class="sm" data-acta-entrega="${c.id}|${i}">Acta de entrega</button> `))+(ar?`<button class="sm" data-ver-acta="${c.id}|${esc(ar.numero)}">Acta recepción</button> `:"")})()}${btnE(`<button class="sm" data-item-edit="${c.id}|${i}">Editar</button>${vig&&!it.devolucion?` <button class="sm" data-devolver="${c.id}|${i}">Registrar devolución</button>`:""}`)}</td></tr>`}).join("")||`<tr><td colspan="7" class="muted">Sin contenedores.</td></tr>`}
   </tbody></table></div></div>
+  ${panelActas(c)}
   <div class="panel"><div class="ph"><h2>Pagos recibidos</h2><span class="status">${pagos.length} pagos · ${clp(pagos.reduce((s,p)=>s+num(p.monto),0))}</span></div>
    ${pagos.length?`<div class="scroll"><table><thead><tr><th>Período</th><th>Fecha pago</th><th>N° factura</th><th class="num">Monto</th><th class="noprint"></th></tr></thead><tbody>${pagos.map(p=>`<tr><td>${fper(p.periodo)}</td><td>${fdate(p.fecha)}</td><td>${esc(p.factura||"—")}</td><td class="num">${clp(p.monto)}</td><td class="num noprint">${btnE(`<button class="sm" data-pago-edit="${p.id}">Editar</button>`)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="pb muted">Sin pagos registrados.</div>`}</div>
   <div class="row noprint">${btnE(vig?`<button data-cerrar-ctr="${c.id}">Cerrar contrato</button><button class="danger" data-anular-ctr="${c.id}">Anular</button>`:`<button data-reabrir-ctr="${c.id}">Reabrir contrato</button>`)}${esAdmin()?`<button class="danger" data-borrar-ctr="${c.id}">Eliminar</button>`:""}</div>
@@ -666,7 +667,7 @@ function formItem(c,i){
     sc.querySelector("#del").onclick=()=>confirmar("¿Quitar este contenedor del contrato? Úsalo solo si se agregó por error; si fue devuelto, registra la devolución.",async()=>{const items=c.items.slice();items.splice(i,1);return !!(await guardar("contratos",{...c,items},"Contenedor quitado"))},"Quitar");
   });
 }
-function formDevolucion(c,i){
+function formDevolucionOld(c,i){
   const it=c.items[i];const min=addMonths(it.salida||c.inicio,MIN_MESES);
   modal("Registrar devolución",`<dl class="kv"><dt>Contenedor</dt><dd class="mono">${esc(it.codigo||contCod(it.contenedorId))}</dd><dt>Contrato</dt><dd>N° ${esc(c.numero)} · ${esc(cliNom(c.clienteId))}</dd><dt>Salió el</dt><dd>${fdate(it.salida||c.inicio)}</dd></dl>
    <div class="fg"><label>Fecha de devolución *<input id="d-f" type="date" value="${hoy()}"></label><label>Estado al volver<select id="d-e"><option value="disponible">Disponible</option><option value="mantencion">Requiere mantención</option></select></label>
@@ -692,6 +693,130 @@ function formCerrar(c){
     sc.querySelector("#ok").onclick=async()=>{const f=v(sc,"z-f");const items=(c.items||[]).map(i=>i.devolucion?i:{...i,devolucion:f});if(await guardar("contratos",{...c,items,estado:"cerrado",cierre:f},"Contrato cerrado"))cerrarModal()};
   });
 }
+
+// ---------- ACTAS DE ENTREGA Y RECEPCIÓN ----------
+const CHECK=["Puertas y chapas","Ventanas y vidrios","Instalación eléctrica","Estructura y pintura","Piso","Limpieza"];
+const EST_REC={bueno:["p-disp","Buen estado"],danos:["p-venc","Con daños"],faltantes:["p-mant","Con faltantes"],danos_faltantes:["p-venc","Con daños y faltantes"]};
+const actasDe=c=>c.actas||[];
+const actaItem=(c,i,tipo)=>actasDe(c).find(a=>a.item===i&&a.tipo===tipo);
+function sigActa(c,tipo){return(tipo==="entrega"?"E":"R")+"-"+c.numero+"-"+(actasDe(c).filter(a=>a.tipo===tipo).length+1)}
+function totInc(a){return(a.incidencias||[]).reduce((s,x)=>s+num(x.costo),0)}
+function panelActas(c){
+  const a=actasDe(c).slice().sort((x,y)=>(y.creada||"").localeCompare(x.creada||""));
+  return`<div class="panel" id="panel-actas"><div class="ph"><h2>Actas</h2><span class="status">${a.length} ${a.length===1?"acta":"actas"} · entrega y recepción</span></div>
+  ${a.length?`<div class="scroll"><table><thead><tr><th>N° acta</th><th>Tipo</th><th>Contenedor</th><th>Fecha</th><th>Estado</th><th>Detalle</th><th class="num noprint"></th></tr></thead><tbody>
+  ${a.map(x=>{const inc=x.incidencias||[];return`<tr><td class="mono" style="white-space:nowrap"><b>${esc(x.numero)}</b></td><td>${x.tipo==="entrega"?"Entrega":"Recepción"}</td><td class="mono">${esc(x.codigo)}</td><td style="white-space:nowrap">${fdate(x.fecha)}</td>
+   <td>${x.tipo==="entrega"?'<span class="pill p-arr">Entregado</span>':`<span class="pill ${(EST_REC[x.estado]||EST_REC.bueno)[0]}">${(EST_REC[x.estado]||EST_REC.bueno)[1]}</span>`}</td>
+   <td class="small">${inc.length?esc(inc.map(z=>(z.tipo==="faltante"?"Falta: ":"Daño: ")+z.desc).join(" · "))+(totInc(x)?` <b>· ${clp(totInc(x))}</b>`:""):'<span class="muted">—</span>'}</td>
+   <td class="num noprint"><button class="sm" data-ver-acta="${c.id}|${esc(x.numero)}">Ver / imprimir</button></td></tr>`}).join("")}
+  </tbody></table></div>`:`<div class="pb muted">Aún no hay actas. Genera el acta de entrega desde cada contenedor; el acta de recepción se crea al registrar la devolución.</div>`}</div>`;
+}
+async function generarActaEntrega(c,i){
+  const ya=actaItem(c,i,"entrega");if(ya){verActa(c,ya);return}
+  const it=c.items[i];
+  modal("Acta de entrega · "+(it.codigo||contCod(it.contenedorId)),`<p class="small muted" style="margin:0">Revisa el estado del contenedor al salir. Desmarca lo que no esté en buen estado y anótalo en observaciones.</p>
+   <div class="fg"><label>Fecha de entrega<input id="ae-f" type="date" value="${esc(it.salida||c.inicio||hoy())}"></label><label>Recibe (nombre en obra)<input id="ae-r" value="${esc(c.contacto||"")}"></label></div>
+   <div><div class="small" style="font-weight:600;margin:4px 0 8px">Revisión al entregar</div><div class="revision">${CHECK.map((k,j)=>`<label class="rv"><input type="checkbox" data-ck="${j}" checked> ${k}</label>`).join("")}</div></div>
+   <label>Observaciones<textarea id="ae-o" placeholder="Ej: se entrega con 2 llaves, aire acondicionado funcionando…"></textarea></label>`,
+  `<button data-close>Cancelar</button><button class="primary" id="ok">Generar acta de entrega</button>`,sc=>{
+    sc.querySelector("#ok").onclick=async()=>{
+      const a={numero:sigActa(c,"entrega"),tipo:"entrega",item:i,codigo:it.codigo||contCod(it.contenedorId),fecha:v(sc,"ae-f")||hoy(),recibe:v(sc,"ae-r"),check:[...sc.querySelectorAll("[data-ck]")].map(x=>x.checked),obs:v(sc,"ae-o"),creada:new Date().toISOString(),por:S.user?.email||""};
+      if(!(await guardar("contratos",{...c,actas:[...actasDe(c),a]},"Acta "+a.numero+" generada")))return;
+      cerrarModal();setTimeout(()=>verActa(get("contratos",c.id),a),200);
+    };
+  });
+}
+function docActa(c,a){
+  const it=c.items[a.item]||{};const ct=get("contenedores",it.contenedorId)||{};const cl=get("clientes",c.clienteId)||{};
+  const ent=a.tipo==="entrega";const logo=document.querySelector(".brand img")?.src||"";const inc=a.incidencias||[];const est=EST_REC[a.estado]||EST_REC.bueno;
+  return`<div class="acta">
+   <div class="acta-h"><img src="${logo}" alt="Dima Express"><div><b>${ent?"ACTA DE ENTREGA":"ACTA DE RECEPCIÓN"}</b><span>N° ${esc(a.numero)} · ${fdate(a.fecha)}</span></div></div>
+   <div class="acta-b">
+    <div class="acta-g">
+     <div><h4>Cliente</h4><p><b>${esc(cl.nombre||cliNom(c.clienteId))}</b><br>RUT ${esc(cl.rut||"—")}<br>${esc([c.contacto,c.telefono].filter(Boolean).join(" · ")||"—")}</p></div>
+     <div><h4>Contrato</h4><p><b>N° ${esc(c.numero)}</b> · inicio ${fdate(c.inicio)}<br>OC ${esc(c.oc||"—")}<br>Obra: ${esc(c.obra||"—")}</p></div>
+    </div>
+    <h4>Contenedor</h4>
+    <div class="acta-sc"><table class="acta-t"><tr><th>Código</th><th>Tipo</th><th>Dimensión</th><th>Característica</th><th>${ent?"Fecha de entrega":"Fecha de devolución"}</th></tr>
+     <tr><td class="mono"><b>${esc(a.codigo)}</b></td><td>${esc(ct.tipo||"—")}</td><td>${esc(ct.dimension||"—")}</td><td>${esc(ct.caracteristica||"—")}</td><td>${fdate(a.fecha)}</td></tr></table></div>
+    <h4>Estado ${ent?"al entregar":"al recibir"}${ent?"":` · <span class="pill ${est[0]}">${est[1]}</span>`}</h4>
+    <div class="acta-c">${CHECK.map((k,j)=>`<span class="${(a.check||[])[j]!==false?"ok":"no"}">${(a.check||[])[j]!==false?"✔":"✖"} ${k}</span>`).join("")}</div>
+    ${inc.length?`<h4>Daños y faltantes</h4><div class="acta-sc"><table class="acta-t"><tr><th style="width:18%">Tipo</th><th>Detalle</th><th style="width:22%;text-align:right">Costo estimado</th></tr>
+     ${inc.map(z=>`<tr><td><b class="${z.tipo==="faltante"?"falta":"dano"}">${z.tipo==="faltante"?"Faltante":"Daño"}</b></td><td>${esc(z.desc)}</td><td style="text-align:right">${num(z.costo)?clp(z.costo):"—"}</td></tr>`).join("")}
+     ${totInc(a)?`<tr><td></td><td style="text-align:right"><b>Total estimado (neto)</b></td><td style="text-align:right"><b>${clp(totInc(a))}</b></td></tr>`:""}</table></div>`:""}
+    <h4>Observaciones</h4><p class="acta-o">${esc(a.obs||(ent?"Se entrega en buen estado, limpio y funcionando.":"Sin observaciones."))}</p>
+    <p class="acta-l">${ent?`El cliente declara recibir el contenedor en las condiciones descritas y se hace responsable de su cuidado mientras dure el arriendo (mínimo ${MIN_MESES} meses).`:"Dima Express recibe el contenedor en las condiciones descritas. Los daños o faltantes indicados podrán ser cobrados según el contrato de arriendo."}</p>
+    <div class="acta-f"><div><i></i><b>${ent?"Entrega":"Recibe"}: Dima Express</b><span>Nombre y firma</span></div><div><i></i><b>${ent?"Recibe":"Entrega"}: ${esc(a.recibe||cl.nombre||"Cliente")}</b><span>Nombre, RUT y firma</span></div></div>
+   </div></div>`;
+}
+function textoActa(c,a){
+  const inc=a.incidencias||[];const ent=a.tipo==="entrega";
+  return`*Dima Express · ${ent?"Acta de entrega":"Acta de recepción"} ${a.numero}*\nContrato N° ${c.numero} · ${cliNom(c.clienteId)}\nContenedor: ${a.codigo}\nFecha: ${fdate(a.fecha)}\n`+
+   (ent?"":`Estado: ${(EST_REC[a.estado]||EST_REC.bueno)[1]}\n`)+
+   (inc.length?inc.map(z=>`- ${z.tipo==="faltante"?"Faltante":"Daño"}: ${z.desc}${num(z.costo)?" ("+clp(z.costo)+" neto)":""}`).join("\n")+"\n":"")+
+   (a.obs?`Observaciones: ${a.obs}\n`:"");
+}
+function imprimirActa(c,a){
+  const w=window.open("","_blank");if(!w){toast("Permite las ventanas emergentes para imprimir el acta.");return}
+  const css=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Acta ${esc(a.numero)} · Dima Express</title><style>${css}
+   body{background:#fff;padding:24px;color:#1d1d1d}.acta{border:none;max-width:820px;margin:0 auto}@page{margin:14mm}@media print{body{padding:0}}</style></head><body>${docActa(c,a)}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+function verActa(c,a){
+  modal((a.tipo==="entrega"?"Acta de entrega ":"Acta de recepción ")+a.numero,docActa(c,a),
+   `<button data-close>Cerrar</button><button id="acta-wsp">Enviar por WhatsApp</button><button class="primary" id="acta-print">Imprimir / Guardar PDF</button>`,
+   sc=>{sc.querySelector("#acta-print").onclick=()=>imprimirActa(c,a);
+     sc.querySelector("#acta-wsp").onclick=()=>{const tel=String(c.telefono||get("clientes",c.clienteId)?.telefono||"").replace(/\D/g,"");const n=tel.length===9?"56"+tel:tel;window.open(`https://wa.me/${n.length>=10?n:""}?text=${encodeURIComponent(textoActa(c,a))}`,"_blank")}},true);
+}
+function filaInc(z={}){return`<div class="inc-row"><select class="inc-t"><option value="dano" ${z.tipo!=="faltante"?"selected":""}>Daño</option><option value="faltante" ${z.tipo==="faltante"?"selected":""}>Faltante</option></select><input class="inc-d" placeholder="¿Qué? Ej: vidrio ventana lateral trizado" value="${esc(z.desc||"")}"><input class="inc-c" inputmode="numeric" placeholder="Costo estimado $" value="${num(z.costo)||""}"><button type="button" class="sm" data-inc-del aria-label="Quitar">✕</button></div>`}
+function formDevolucion(c,i){
+  const it=c.items[i];const min=addMonths(it.salida||c.inicio,MIN_MESES);const ent=actaItem(c,i,"entrega");
+  modal("Registrar devolución",`<dl class="kv"><dt>Contenedor</dt><dd class="mono">${esc(it.codigo||contCod(it.contenedorId))}</dd><dt>Contrato</dt><dd>N° ${esc(c.numero)} · ${esc(cliNom(c.clienteId))}</dd><dt>Salió el</dt><dd>${fdate(it.salida||c.inicio)}${ent?` · acta ${esc(ent.numero)}`:""}</dd></dl>
+   <div class="fg"><label>Fecha de devolución *<input id="d-f" type="date" value="${hoy()}"></label><label>Guía de recepción<input id="d-g"></label><label>Entrega (nombre)<input id="d-r" value="${esc(c.contacto||"")}"></label></div>
+   <p class="small" id="d-min" style="margin:0;color:var(--warn)"></p>
+   <div><div class="small" style="font-weight:600;margin:4px 0 8px">¿Cómo vuelve el contenedor?</div><div class="chips" id="d-est">${[["bueno","Buen estado"],["danos","Con daños"],["faltantes","Con faltantes"]].map(([k,l])=>`<button type="button" class="chip" data-est="${k}" aria-pressed="${k==="bueno"}">${l}</button>`).join("")}</div></div>
+   <div><div class="small" style="font-weight:600;margin:10px 0 8px">Revisión</div><div class="revision">${CHECK.map((k,j)=>`<label class="rv"><input type="checkbox" data-ck="${j}" checked> ${k}</label>`).join("")}</div></div>
+   <div id="d-inc-box" hidden><div class="row between" style="margin:10px 0 8px"><div class="small" style="font-weight:600">¿Qué tiene roto o qué le falta?</div><button type="button" class="sm" id="d-inc-add">+ Agregar otro</button></div><div id="d-inc"></div><p class="small muted" id="d-inc-tot" style="margin:6px 0 0"></p></div>
+   <label>Observaciones<textarea id="d-o" placeholder="Limpieza, detalles, acuerdos con el cliente…"></textarea></label>
+   <label style="max-width:260px">Contenedor queda<select id="d-e"><option value="disponible">Disponible</option><option value="mantencion">En mantención</option></select></label>`,
+  `<button data-close>Cancelar</button><button class="primary" id="ok">Registrar y generar acta de recepción</button>`,sc=>{
+    const q=s=>sc.querySelector(s);let est="bueno";
+    const chk=()=>{q("#d-min").textContent=v(sc,"d-f")<min?`Ojo: vuelve antes del plazo mínimo de ${MIN_MESES} meses (${fdate(min)}).`:""};q("#d-f").oninput=chk;chk();
+    const tot=()=>{const t=[...sc.querySelectorAll(".inc-c")].reduce((s,x)=>s+num(x.value),0);q("#d-inc-tot").textContent=t?"Total estimado a cobrar (neto): "+clp(t):""};
+    const add=z=>{q("#d-inc").insertAdjacentHTML("beforeend",filaInc(z));tot()};
+    const setEst=k=>{est=k;sc.querySelectorAll("[data-est]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.est===k));q("#d-inc-box").hidden=k==="bueno";
+      if(k!=="bueno"&&!sc.querySelector(".inc-row"))add({tipo:k==="faltantes"?"faltante":"dano"});
+      sc.querySelectorAll(".inc-t").forEach(x=>{if(!sc.querySelector(".inc-d")?.value)x.value=k==="faltantes"?"faltante":"dano"});
+      q("#d-e").value=k==="bueno"?"disponible":"mantencion"};
+    sc.querySelectorAll("[data-est]").forEach(b=>b.onclick=()=>setEst(b.dataset.est));
+    sc.querySelectorAll("[data-ck]").forEach(cb=>cb.onchange=()=>{if(!cb.checked){if(est==="bueno")setEst("danos");const vacia=[...sc.querySelectorAll(".inc-d")].find(x=>!x.value);const txt=CHECK[+cb.dataset.ck]+": ";if(vacia){vacia.value=txt;vacia.focus()}else{add({tipo:"dano",desc:txt});sc.querySelector(".inc-row:last-child .inc-d").focus()}}});
+    q("#d-inc-add").onclick=()=>add({tipo:est==="faltantes"?"faltante":"dano"});
+    q("#d-inc").addEventListener("click",e=>{if(e.target.closest("[data-inc-del]")){e.target.closest(".inc-row").remove();tot()}});
+    q("#d-inc").addEventListener("input",tot);
+    q("#ok").onclick=async()=>{
+      const f=v(sc,"d-f");if(!f){toast("Indica la fecha");return}if(f<(it.salida||c.inicio)){toast("La devolución no puede ser antes de la salida");return}
+      const incidencias=est==="bueno"?[]:[...sc.querySelectorAll(".inc-row")].map(r=>({tipo:r.querySelector(".inc-t").value,desc:r.querySelector(".inc-d").value.trim(),costo:num(r.querySelector(".inc-c").value)})).filter(z=>z.desc);
+      if(est!=="bueno"&&!incidencias.length){toast("Describe qué está roto o qué falta (o marca «Buen estado»).",4000);return}
+      const tipos=new Set(incidencias.map(z=>z.tipo));const estado=est==="bueno"?"bueno":tipos.has("dano")&&tipos.has("faltante")?"danos_faltantes":tipos.has("faltante")?"faltantes":"danos";
+      const items=c.items.slice();items[i]={...it,devolucion:f,guiaDev:v(sc,"d-g"),obsDev:v(sc,"d-o"),estadoDev:estado};
+      const a={numero:sigActa(c,"recepcion"),tipo:"recepcion",item:i,codigo:it.codigo||contCod(it.contenedorId),fecha:f,recibe:v(sc,"d-r"),estado,check:[...sc.querySelectorAll("[data-ck]")].map(x=>x.checked),incidencias,obs:v(sc,"d-o"),creada:new Date().toISOString(),por:S.user?.email||""};
+      const quedan=items.filter(x=>!x.devolucion).length;
+      if(!(await guardar("contratos",{...c,items,actas:[...actasDe(c),a]},"Devolución registrada · acta "+a.numero)))return;
+      const k=get("contenedores",it.contenedorId);if(k)await guardar("contenedores",{...k,estado:v(sc,"d-e"),ubicacion:"Patio Dima Express"});
+      cerrarModal();
+      const c2=get("contratos",c.id);
+      setTimeout(()=>{verActa(c2,a);
+        if(!quedan){const cerrarBtn=document.querySelector(".mf");if(cerrarBtn)cerrarBtn.insertAdjacentHTML("afterbegin",`<span class="small muted" style="margin-right:auto">No quedan contenedores en terreno.</span><button id="acta-cerrar-ctr">Cerrar contrato N° ${esc(c.numero)}</button>`);
+          const b=document.getElementById("acta-cerrar-ctr");if(b)b.onclick=async()=>{if(await guardar("contratos",{...get("contratos",c.id),estado:"cerrado",cierre:f},"Contrato cerrado"))cerrarModal()}}},200);
+    };
+  });
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-acta-entrega],[data-ver-acta]");if(!b)return;
+  if(b.dataset.actaEntrega){const [cid,i]=b.dataset.actaEntrega.split("|");generarActaEntrega(get("contratos",cid),+i)}
+  else{const [cid,n]=b.dataset.verActa.split("|");const c=get("contratos",cid);const a=actasDe(c).find(x=>x.numero===n);if(a)verActa(c,a)}
+});
 
 // ---------- PAGO ----------
 function formPago(p,pre={}){
