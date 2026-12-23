@@ -158,6 +158,16 @@ nav{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}nav a{white-space:nowr
 @media (max-width:900px){nav{order:3;width:100%}}
 @media print{header,.noprint,.toast,#modal-root{display:none!important}body{background:#fff;color:#000}.panel{break-inside:avoid;border-color:#999}main{padding:0}a{color:#000;text-decoration:none}}
 body{margin:0}[hidden]{display:none!important}img{max-width:100%}#nav a[hidden]{display:none}@media (max-width:640px){.userbox{flex-wrap:wrap;justify-content:flex-end;row-gap:6px;max-width:100%}}.gtiles .tile .v{font-size:clamp(18px,1.8vw,27px)}.gcols{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:220px}.gcol{display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}.gstack{flex:1;width:100%;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--sunk);border-radius:4px 4px 0 0;overflow:hidden}.gstack i{display:block;width:100%}.gval{font-size:11px;color:var(--muted);white-space:nowrap;margin-bottom:4px;font-variant-numeric:tabular-nums}.glab{font-size:11px;color:var(--muted);margin-top:6px;white-space:nowrap}.gbar{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}.gbar i{display:block;height:100%}@media (max-width:640px){.gcols{gap:3px;height:180px}.gval{display:none}.glab{font-size:10px}.gy{display:none}}
+.acta{background:#fff;color:#1d1d1d;border:1px solid #cfd3d6;border-radius:6px;overflow:hidden;font-size:13.5px}
+.acta-h{background:#2B2B2B;border-bottom:4px solid #6EC1E4;color:#f2f2f2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.acta-h img{height:44px}.acta-h div{display:flex;flex-direction:column;align-items:flex-end;text-align:right}.acta-h b{font-family:var(--display);font-size:24px;letter-spacing:.06em}.acta-h span{font-size:12.5px;color:#c9cdd0}
+.acta-b{padding:16px 20px 22px;display:flex;flex-direction:column;gap:6px}.acta-b h4{margin:10px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5f6366;display:flex;gap:8px;align-items:center}.acta-b p{margin:0;line-height:1.5}
+.acta-g{display:grid;grid-template-columns:1fr 1fr;gap:16px}.acta-t{width:100%;border-collapse:collapse;font-size:13px}.acta-t th{background:#eef0f1;text-align:left;padding:6px 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#5f6366;-webkit-print-color-adjust:exact;print-color-adjust:exact}.acta-t td{padding:7px 8px;border-bottom:1px solid #e2e5e7}
+.acta-c{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px}.acta-c .ok{color:#2C7A4B}.acta-c .no{color:#B3261E;font-weight:600}.acta .dano{color:#B3261E}.acta .falta{color:#A86200}
+.acta-o{background:#f5f6f7;border-radius:4px;padding:8px 10px;min-height:20px}.acta-l{font-size:12px;color:#5f6366;margin-top:8px!important}
+.acta-f{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}.acta-f div{display:flex;flex-direction:column;gap:3px;font-size:12.5px}.acta-f i{border-top:1.5px solid #1d1d1d;margin-bottom:4px}.acta-f span{color:#5f6366}
+.revision{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.acta-sc{overflow-x:auto}.acta-b h4{flex-wrap:wrap}.rv{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left;gap:8px;align-items:center;font-size:13.5px;color:var(--fg)!important;background:var(--sunk);padding:8px 10px;border-radius:6px;cursor:pointer}.rv input{margin:0;width:auto!important;flex:none}
+.inc-row{display:grid;grid-template-columns:120px 1fr 150px auto;gap:8px;margin-bottom:8px;align-items:center}@media (max-width:640px){.inc-row{grid-template-columns:1fr auto}.inc-row .inc-d{grid-column:1/-1;grid-row:2}.inc-row .inc-c{grid-column:1/-1;grid-row:3}}
+@media (max-width:640px){.acta-g{grid-template-columns:1fr}.acta-c{grid-template-columns:1fr 1fr}.acta-f{grid-template-columns:1fr;gap:28px}.acta-h b{font-size:19px}.acta-h img{height:34px}}
 </style>
 </head>
 <body>
@@ -170,6 +180,6 @@ body{margin:0}[hidden]{display:none!important}img{max-width:100%}#nav a[hidden]{
 </div></header>
 <main class="wrap" id="app"><div class="empty"><b>Cargando…</b></div></main>
 <div id="modal-root"></div>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
