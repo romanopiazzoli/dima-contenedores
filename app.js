@@ -274,7 +274,7 @@ function vContrato(id){
   </tbody></table></div></div>
   ${panelActas(c)}
   <div class="panel"><div class="ph"><h2>Pagos recibidos</h2><span class="status">${pagos.length} pagos · ${clp(pagos.reduce((s,p)=>s+num(p.monto),0))}</span></div>
-   ${pagos.length?`<div class="scroll"><table><thead><tr><th>Período</th><th>Fecha pago</th><th>N° factura</th><th class="num">Monto</th><th class="noprint"></th></tr></thead><tbody>${pagos.map(p=>`<tr><td>${fper(p.periodo)}</td><td>${fdate(p.fecha)}</td><td>${esc(p.factura||"—")}</td><td class="num">${clp(p.monto)}</td><td class="num noprint">${btnE(`<button class="sm" data-pago-edit="${p.id}">Editar</button>`)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="pb muted">Sin pagos registrados.</div>`}</div>
+   ${pagos.length?`<div class="scroll"><table><thead><tr><th>Período</th><th>Fecha pago</th><th>N° factura</th><th>Medio</th><th class="num">Monto</th><th class="noprint"></th></tr></thead><tbody>${pagos.map(p=>`<tr><td>${fper(p.periodo)}</td><td>${fdate(p.fecha)}</td><td>${esc(p.factura||"—")}</td><td>${medioCelda(p)}</td><td class="num">${clp(p.monto)}</td><td class="num noprint">${btnE(`<button class="sm" data-pago-edit="${p.id}">Editar</button>`)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="pb muted">Sin pagos registrados.</div>`}</div>
   <div class="row noprint">${btnE(vig?`<button data-cerrar-ctr="${c.id}">Cerrar contrato</button><button class="danger" data-anular-ctr="${c.id}">Anular</button>`:`<button data-reabrir-ctr="${c.id}">Reabrir contrato</button>`)}${esAdmin()?`<button class="danger" data-borrar-ctr="${c.id}">Eliminar</button>`:""}</div>
   <p class="small muted">Última modificación: ${c.actualizado?new Date(c.actualizado).toLocaleString("es-CL"):"—"} ${c.por?"· "+esc(c.por):""}</p>`;
 }
@@ -346,8 +346,8 @@ function vVentas(){
   const {vis,mas}=paginar("ven",rows);const tot=rows.filter(x=>x.estado!=="anulada").reduce((s,x)=>s+(x.items||[]).reduce((t,i)=>t+num(i.precio),0),0);
   return`<div class="row between"><h1>Ventas</h1><div class="row"><button data-accion="csv-ven">Exportar CSV</button>${btnE(`<button class="primary" data-accion="nueva-venta">+ Nueva venta</button>`)}</div></div>
   <div class="row between">${buscador("q-ven",f.q,"Buscar N°, cliente, factura o contenedor")}<span class="status">${rows.length} ventas · ${clp(tot)} neto</span></div>
-  <div class="panel">${rows.length?`<div class="scroll"><table><thead><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th>Contenedores</th><th>Factura</th><th class="num">Neto</th><th class="num">Total c/IVA</th><th>Estado</th></tr></thead><tbody>
-  ${vis.map(x=>{const n=(x.items||[]).reduce((s,i)=>s+num(i.precio),0);return`<tr class="clic" data-venta="${esc(x.id)}"><td><b>${esc(x.numero??"—")}</b></td><td>${fdate(x.fecha)}</td><td>${esc(cliNom(x.clienteId))}</td><td class="mono small">${esc((x.items||[]).slice(0,3).map(i=>i.codigo||contCod(i.contenedorId)).join(", "))}${(x.items||[]).length>3?" +"+((x.items||[]).length-3):""}</td><td>${esc(x.factura||"—")}</td><td class="num">${clp(n)}</td><td class="num">${clp(conIVA(n))}</td><td>${pill(x.estado||"ok")}</td></tr>`}).join("")}
+  <div class="panel">${rows.length?`<div class="scroll"><table><thead><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th>Contenedores</th><th>Factura</th><th>Pago</th><th class="num">Neto</th><th class="num">Total c/IVA</th><th>Estado</th></tr></thead><tbody>
+  ${vis.map(x=>{const n=(x.items||[]).reduce((s,i)=>s+num(i.precio),0);return`<tr class="clic" data-venta="${esc(x.id)}"><td><b>${esc(x.numero??"—")}</b></td><td>${fdate(x.fecha)}</td><td>${esc(cliNom(x.clienteId))}</td><td class="mono small">${esc((x.items||[]).slice(0,3).map(i=>i.codigo||contCod(i.contenedorId)).join(", "))}${(x.items||[]).length>3?" +"+((x.items||[]).length-3):""}</td><td>${esc(x.factura||"—")}</td><td class="small">${esc([condTxt(x),medioTxt(x.medio)].filter(Boolean).join(" · ")||"—")}${x.pagada===false&&x.estado!=="anulada"?(()=>{const d=diasCred(x.condicion);const vence=d&&x.fecha?new Date(toUTC(x.fecha)+d*864e5).toISOString().slice(0,10):"";return` <span class="pill ${vence&&vence<hoy()?"p-venc":"p-mant"}">Por cobrar${vence?" · vence "+fdate(vence):""}</span>`})():""}</td><td class="num">${clp(n)}</td><td class="num">${clp(conIVA(n))}</td><td>${pill(x.estado||"ok")}</td></tr>`}).join("")}
   </tbody></table></div>${mas}`:vacio("No hay ventas registradas")}</div>`;
 }
 
@@ -370,8 +370,8 @@ function vPagos(){
   <div class="tiles"><div class="tile"><span class="k">Cobrado ${fper(per)}</span><span class="v">${clp(cobrado)}</span><span class="s">${pagadosN} de ${vig.length} contratos</span></div>
    <div class="tile"><span class="k">Esperado del mes</span><span class="v">${clp(esperado)}</span><span class="s">con IVA, contratos vigentes</span></div>
    <div class="tile ${esperado-cobrado>0?"alerta":""}"><span class="k">Falta por cobrar</span><span class="v">${clp(Math.max(0,esperado-cobrado))}</span><span class="s">de ${fper(per)}</span></div></div>
-  <div class="panel">${filas.length?`<div class="scroll"><table><thead><tr><th>Contrato</th><th>Cliente</th><th class="num">Mensual c/IVA</th><th>Estado ${fper(per)}</th><th>Factura</th><th class="num">Pagado</th><th></th></tr></thead><tbody>
-  ${vis.map(x=>`<tr><td>${ctrLink(x.c)}</td><td>${cliLink(x.c.clienteId)}</td><td class="num">${clp(conIVA(mensualCtr(x.c)))}</td><td>${pill(x.e)||'<span class="muted small">no corresponde</span>'}</td><td>${esc(x.p?.factura||"—")}</td><td class="num">${x.p?clp(x.p.monto):"—"}</td><td class="num">${x.p?btnE(`<button class="sm" data-pago-edit="${x.p.id}">Editar</button>`):btnE(`<button class="sm" data-pagar="${x.c.id}" data-per="${per}">Registrar</button>`)}</td></tr>`).join("")}
+  <div class="panel">${filas.length?`<div class="scroll"><table><thead><tr><th>Contrato</th><th>Cliente</th><th class="num">Mensual c/IVA</th><th>Estado ${fper(per)}</th><th>Factura</th><th>Medio</th><th class="num">Pagado</th><th></th></tr></thead><tbody>
+  ${vis.map(x=>`<tr><td>${ctrLink(x.c)}</td><td>${cliLink(x.c.clienteId)}</td><td class="num">${clp(conIVA(mensualCtr(x.c)))}</td><td>${pill(x.e)||'<span class="muted small">no corresponde</span>'}</td><td>${esc(x.p?.factura||"—")}</td><td>${x.p?medioCelda(x.p):"—"}</td><td class="num">${x.p?clp(x.p.monto):"—"}</td><td class="num">${x.p?btnE(`<button class="sm" data-pago-edit="${x.p.id}">Editar</button>`):btnE(`<button class="sm" data-pagar="${x.c.id}" data-per="${per}">Registrar</button>`)}</td></tr>`).join("")}
   </tbody></table></div>${mas}`:vacio("No hay contratos vigentes en este mes")}</div>`;
 }
 
@@ -497,6 +497,18 @@ function vGerencia(){
    <div class="panel"><div class="ph"><h2>Disponibles sin arrendar</h2><span class="status">${quietos.length} en patio</span></div>${quietos.length?`<div class="scroll" style="max-height:420px"><table><thead><tr><th>Contenedor</th><th>Tipo</th><th>Último arriendo</th><th class="num">Días en patio</th></tr></thead><tbody>
     ${quietos.map(q=>`<tr><td>${contLink(q.c.id)}</td><td>${esc(q.c.tipo||"—")}</td><td>${q.nunca?'<span class="muted">Nunca arrendado</span>':fdate(q.ult)}</td><td class="num">${q.d==null?"—":`<b>${q.d}</b>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="pb muted">Toda la flota está en terreno.</div>`}</div>
   </div>
+
+  ${(()=>{const mes=h.slice(0,7);const pm=pagos.filter(p=>(p.fecha||"").startsWith(mes));const g={};pm.forEach(p=>{const k=p.medio||"";g[k]=(g[k]||0)+num(p.monto)});const totM=pm.reduce((s2,p)=>s2+num(p.monto),0);
+   const ks=[...MEDIOS.map(m=>m[0]),""].filter(k=>g[k]);
+   const ches=pagos.filter(p=>p.medio==="cheque"&&p.chequeFecha&&p.chequeFecha>=h).map(p=>({f:p.chequeFecha,n:p.cheque,b:p.bancoPago,m:num(p.monto),q:"Contrato "+ctrNum(get("contratos",p.contratoId)),cli:get("contratos",p.contratoId)?.clienteId}))
+     .concat(ventasOk.filter(x=>x.medio==="cheque"&&x.chequeFecha&&x.chequeFecha>=h).map(x=>({f:x.chequeFecha,n:x.cheque,b:x.bancoPago,m:conIVA(netoVenta(x)),q:"Venta N° "+x.numero,cli:x.clienteId}))).sort((a,b)=>a.f.localeCompare(b.f));
+   const vcred=ventasOk.filter(x=>x.pagada===false).map(x=>{const d=diasCred(x.condicion);return{x,vence:d&&x.fecha?new Date(toUTC(x.fecha)+d*864e5).toISOString().slice(0,10):""}}).sort((a,b)=>(a.vence||"9").localeCompare(b.vence||"9"));
+   return`<div class="grid2">
+   <div class="panel"><div class="ph"><h2>Cobrado en ${fper(mes)} por medio de pago</h2><span class="status">según fecha de pago</span></div>${ks.length?`<div class="scroll"><table><tbody>${ks.map(k=>`<tr><td>${k?esc(medioTxt(k)):'<span class="muted">Sin especificar</span>'}</td><td class="num"><b>${clp(g[k])}</b></td><td style="width:40%">${barra(g[k],totM,k==="efectivo"?"#D98A2B":"var(--info)")}</td></tr>`).join("")}</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${clp(totM)}</b></td><td></td></tr></tfoot></table></div>`:`<div class="pb muted">Sin pagos registrados este mes.</div>`}</div>
+   <div class="panel"><div class="ph"><h2>Cheques y ventas por cobrar</h2></div>${ches.length||vcred.length?`<div class="scroll"><table><thead><tr><th>Qué</th><th>Cliente</th><th>Detalle</th><th>Fecha</th><th class="num">Monto</th></tr></thead><tbody>
+    ${ches.map(c2=>`<tr><td>Cheque · ${esc(c2.q)}</td><td>${cliLink(c2.cli)}</td><td class="small">${esc(["N° "+(c2.n||"—"),c2.b].filter(Boolean).join(" · "))}</td><td>${fdate(c2.f)}</td><td class="num">${clp(c2.m)}</td></tr>`).join("")}
+    ${vcred.map(({x,vence})=>`<tr><td>Venta N° ${esc(x.numero)} · ${esc(condTxt(x)||"crédito")}</td><td>${cliLink(x.clienteId)}</td><td class="small">${esc(x.factura?"Factura "+x.factura:"")}</td><td>${vence?`<span class="${vence<h?"rojo":""}" style="${vence<h?"color:var(--bad);font-weight:600":""}">${fdate(vence)}</span>`:"—"}</td><td class="num">${clp(conIVA(netoVenta(x)))}</td></tr>`).join("")}
+   </tbody></table></div>`:`<div class="pb muted">No hay cheques a fecha ni ventas a crédito pendientes.</div>`}</div></div>`})()}
 
   <div class="grid2">
    <div class="panel"><div class="ph"><h2>Contratos que vencen en 30 días</h2></div>${porVencer.length?`<div class="scroll"><table><thead><tr><th>Contrato</th><th>Cliente</th><th>Vence</th><th class="num">Mensual neto</th></tr></thead><tbody>
@@ -906,6 +918,21 @@ function ofrecerContrato(id){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-contrato-word]");if(!b)return;const c=get("contratos",b.dataset.contratoWord);if(!c)return;const f=faltaContrato(c);if(f.length)toast("Ojo, faltan: "+f.join(", ")+". Saldrán en blanco.",5000);contratoWord(c)});
 
+// ---------- MEDIO DE PAGO (pagos y ventas) ----------
+const MEDIOS=[["transferencia","Transferencia"],["deposito","Depósito"],["efectivo","Efectivo"],["cheque","Cheque"],["tarjeta","Tarjeta"]];
+const medioTxt=k=>(MEDIOS.find(m=>m[0]===k)||[])[1]||"";
+const CONDICIONES=[["contado","Contado"],["credito30","Crédito 30 días"],["credito60","Crédito 60 días"],["credito90","Crédito 90 días"]];
+const condTxt=v=>(CONDICIONES.find(m=>m[0]===v.condicion)||[])[1]||v.formaPago||"";
+const diasCred=k=>({credito30:30,credito60:60,credito90:90})[k]||0;
+function camposMedio(o){o=o||{};return`<label>Medio de pago<select id="mp-medio"><option value="">— Sin especificar —</option>${MEDIOS.map(([k,l])=>`<option value="${k}" ${o.medio===k?"selected":""}>${l}</option>`).join("")}</select></label>
+  <label data-mp="transferencia deposito">N° de operación / comprobante<input id="mp-op" value="${esc(o.operacion||"")}"></label>
+  <label data-mp="transferencia deposito cheque">Banco<input id="mp-ban" value="${esc(o.bancoPago||"")}" placeholder="Banco de origen"></label>
+  <label data-mp="cheque">N° de cheque<input id="mp-che" value="${esc(o.cheque||"")}"></label>
+  <label data-mp="cheque">Fecha de cobro del cheque<input id="mp-chf" type="date" value="${esc(o.chequeFecha||"")}"></label>`}
+function montarMedio(sc){const sel=sc.querySelector("#mp-medio");if(!sel)return;const f=()=>sc.querySelectorAll("[data-mp]").forEach(el=>el.hidden=!el.dataset.mp.split(" ").includes(sel.value));sel.onchange=f;f()}
+function leerMedio(sc){const m=v(sc,"mp-medio");const on=k=>!sc.querySelector(`#${k}`)?.closest("[data-mp]")?.hidden;return{medio:m,operacion:on("mp-op")?v(sc,"mp-op"):"",bancoPago:on("mp-ban")?v(sc,"mp-ban"):"",cheque:on("mp-che")?v(sc,"mp-che"):"",chequeFecha:on("mp-chf")?v(sc,"mp-chf"):""}}
+const medioCelda=p=>p.medio?`${esc(medioTxt(p.medio))}${p.medio==="cheque"&&p.cheque?` <span class="muted small">N° ${esc(p.cheque)}${p.chequeFecha?" · cobro "+fdate(p.chequeFecha):""}</span>`:p.operacion?` <span class="muted small">op. ${esc(p.operacion)}</span>`:""}`:'<span class="muted small">—</span>';
+
 // ---------- PAGO ----------
 function formPago(p,pre={}){
   const nuevo=!p;p=p||{fecha:hoy(),contratoId:pre.contratoId||"",periodo:pre.periodo||""};
@@ -919,18 +946,19 @@ function formPago(p,pre={}){
     <label>Fecha del pago<input id="p-f" type="date" value="${esc(p.fecha)}"></label>
     <label>Monto recibido (con IVA) *<input id="p-m" inputmode="numeric" value="${esc(p.monto||"")}"></label>
     <label>N° factura<input id="p-fac" value="${esc(p.factura)}"></label>
+    ${camposMedio(p)}
     <label class="full">Notas<input id="p-n" value="${esc(p.notas)}"></label></div><p class="small muted" id="p-info" style="margin:0"></p>`,
   `${!nuevo&&puedeEditar()?`<button class="danger" id="del">Eliminar</button><span style="flex:1"></span>`:""}<button data-close>Cancelar</button><button class="primary" id="ok">${nuevo?"Registrar pago":"Guardar"}</button>`,sc=>{
     const info=()=>{const c=get("contratos",v(sc,"p-ctr"));if(!c){sc.querySelector("#p-info").textContent="";return}const m=conIVA(mensualCtr(c));const d=ix().deuda.get(c.id)||[];
       sc.querySelector("#p-info").textContent=`Mensual con IVA: ${clp(m)}. ${d.length?`Meses por cobrar: ${d.map(x=>fper(x.periodo)).join(", ")}.`:"Al día."}`;
       if(nuevo&&!v(sc,"p-m"))sc.querySelector("#p-m").value=m||""};
-    montarCombo(sc,"p-ctr",opsCtr,()=>{if(nuevo)sc.querySelector("#p-per").value=sugerir(v(sc,"p-ctr"));sc.querySelector("#p-m").value="";info()});info();
+    montarMedio(sc);montarCombo(sc,"p-ctr",opsCtr,()=>{if(nuevo)sc.querySelector("#p-per").value=sugerir(v(sc,"p-ctr"));sc.querySelector("#p-m").value="";info()});info();
     sc.querySelector("#ok").onclick=async()=>{
       const contratoId=v(sc,"p-ctr"),periodo=v(sc,"p-per"),monto=num(v(sc,"p-m"));
       if(!contratoId||!periodo||!monto){toast("Completa contrato, período y monto");return}
       const dup=all("pagos").find(x=>x.id!==p.id&&x.contratoId===contratoId&&x.periodo===periodo);
       if(dup&&nuevo){toast(`Ya hay un pago de ${fper(periodo)} para ese contrato (factura ${dup.factura||"sin N°"}). Edítalo en vez de duplicarlo.`,4500);return}
-      if(await guardar("pagos",{...p,contratoId,periodo,monto,fecha:v(sc,"p-f"),factura:v(sc,"p-fac"),notas:v(sc,"p-n")},nuevo?"Pago registrado":"Pago actualizado"))cerrarModal();
+      if(await guardar("pagos",{...p,contratoId,periodo,monto,fecha:v(sc,"p-f"),factura:v(sc,"p-fac"),notas:v(sc,"p-n"),...leerMedio(sc)},nuevo?"Pago registrado":"Pago actualizado"))cerrarModal();
     };
     const d=sc.querySelector("#del");if(d)d.onclick=()=>confirmar("¿Eliminar este pago?",()=>borrar("pagos",p.id,"Pago eliminado"));
   });
@@ -945,13 +973,17 @@ function formVenta(vt,pre={}){
   const sc=modal(nuevo?"Nueva venta":"Venta N° "+vt.numero,`<div class="fg">
     <label>N° venta<input id="v-num" inputmode="numeric" value="${esc(vt.numero)}"></label><label>Fecha *<input id="v-f" type="date" value="${esc(vt.fecha)}"></label>
     <div class="lbl full">Cliente *${combo("v-cli",opsClientes(),vt.clienteId,"Escribe para buscar: nombre, RUT o contacto")}</div>
-    <label>N° factura<input id="v-fac" value="${esc(vt.factura)}"></label><label>N° OC<input id="v-oc" value="${esc(vt.oc)}"></label></div>
+    <label>N° factura<input id="v-fac" value="${esc(vt.factura)}"></label><label>N° OC<input id="v-oc" value="${esc(vt.oc)}"></label>
+    <label>Condición de pago<select id="v-cond"><option value="">${vt.formaPago&&!vt.condicion?esc(vt.formaPago)+" (sistema anterior)":"— Sin especificar —"}</option>${CONDICIONES.map(([k,l])=>`<option value="${k}" ${vt.condicion===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <label>¿Está pagada?<select id="v-pag"><option value="si" ${vt.pagada!==false?"selected":""}>Sí, pagada</option><option value="no" ${vt.pagada===false?"selected":""}>No, por cobrar</option></select></label>
+    ${camposMedio(vt)}</div>
     <h3 class="sub">Contenedores vendidos</h3>${datalistDisponibles("dl-dv",vt.items.map(i=>i.contenedorId).filter(Boolean))}
     <div class="scroll"><table class="items"><thead><tr><th>Código</th><th>Tipo</th><th>Precio neto</th><th></th></tr></thead><tbody id="v-items">${vt.items.map(fila).join("")}</tbody></table></div>
     <div class="row between"><button class="sm" type="button" id="v-add">+ Agregar contenedor</button><div class="calc" id="v-calc" style="min-width:260px"></div></div>
     <label class="full">Notas<textarea id="v-n">${esc(vt.notas)}</textarea></label>`,
   `${!nuevo&&puedeEditar()?`<button class="danger" id="anu">${vt.estado==="anulada"?"Reactivar venta":"Anular venta"}</button><span style="flex:1"></span>`:""}<button data-close>Cancelar</button>${btnE(`<button class="primary" id="ok">${nuevo?"Registrar venta":"Guardar"}</button>`)}`,null,true);
-  montarCombo(sc,"v-cli",opsClientes());
+  montarCombo(sc,"v-cli",opsClientes());montarMedio(sc);
+  const cond=sc.querySelector("#v-cond");cond.onchange=()=>{sc.querySelector("#v-pag").value=cond.value==="contado"?"si":cond.value.startsWith("credito")?"no":sc.querySelector("#v-pag").value};
   const body=sc.querySelector("#v-items");
   const leer=()=>[...body.querySelectorAll("tr")].map(tr=>{const cod=tr.querySelector(".it-cod").value.trim();const k=contPorCodigo(cod);return{contenedorId:k?.id||"",codigo:k?.codigo||cod,precio:num(tr.querySelector(".it-pre").value)}});
   const calc=()=>{const n=leer().reduce((s,i)=>s+num(i.precio),0);sc.querySelector("#v-calc").innerHTML=`<span>Neto</span><b>${clp(n)}</b><span>IVA</span><b>${clp(conIVA(n)-n)}</b><span class="tot">Total</span><b class="tot">${clp(conIVA(n))}</b>`};
@@ -964,7 +996,7 @@ function formVenta(vt,pre={}){
     const items=leer().filter(i=>i.codigo);for(const it of items){if(!it.contenedorId){toast("No existe el contenedor "+it.codigo);return}
       const e=estadoCont(get("contenedores",it.contenedorId));const ya=ix().venta.get(it.contenedorId);if((e==="arrendado")||(e==="vendido"&&(!ya||ya.id!==vt.id))){toast(it.codigo+" no está disponible ("+e+")");return}}
     if(!items.length){toast("Agrega al menos un contenedor");return}
-    const id=await guardar("ventas",{...vt,numero:num(v(sc,"v-num")),fecha:v(sc,"v-f"),clienteId,factura:v(sc,"v-fac"),oc:v(sc,"v-oc"),notas:v(sc,"v-n"),items},nuevo?"Venta registrada":"Venta actualizada");
+    const id=await guardar("ventas",{...vt,numero:num(v(sc,"v-num")),fecha:v(sc,"v-f"),clienteId,factura:v(sc,"v-fac"),oc:v(sc,"v-oc"),notas:v(sc,"v-n"),items,condicion:v(sc,"v-cond"),pagada:v(sc,"v-pag")!=="no",...leerMedio(sc)},nuevo?"Venta registrada":"Venta actualizada");
     if(id){const cl=cliNom(clienteId);await guardarVarios("contenedores",items.map(it=>({...get("contenedores",it.contenedorId),estado:"vendido",vendidoA:cl})));cerrarModal()}
   };
   const an=sc.querySelector("#anu");if(an)an.onclick=()=>{const reac=vt.estado==="anulada";confirmar(reac?"¿Reactivar esta venta? Los contenedores vuelven a quedar vendidos.":"¿Anular esta venta? Los contenedores vuelven a quedar disponibles.",async()=>{
